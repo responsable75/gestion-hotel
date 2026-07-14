@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Gestion technique & chantiers — Ibis / Ibis Budget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --bg:#101B24; --panel:#17242F; --panelAlt:#1D2E3B; --line:#2C4152;
+    --paper:#EDE6D6; --paperDark:#E1D8C4; --ink:#1C2A34; --textLight:#DCE6EA;
+    --muted:#7E97A6; --amber:#E4924A; --teal:#4FA88A; --cyan:#5FB3D9;
+    --red:#D9614F; --violet:#9A8CC2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{ margin:0; padding:0; background:var(--bg); color:var(--textLight); font-family:'Inter',sans-serif; }
+  input, select, textarea, button { font-size:16px; font-family:inherit; } /* évite le zoom auto iOS */
+  button { cursor:pointer; }
+  h1,h2,h3,h4 { font-family:'Oswald',sans-serif; margin:0; }
+  .mono { font-family:'IBM Plex Mono',monospace; }
+  .muted { color:var(--muted); }
+  a { color:inherit; }
+
+  /* ---- layout ---- */
+  header{ padding:16px; border-bottom:1px solid var(--line); }
+  .header-top{ display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .eyebrow{ font-size:10px; text-transform:uppercase; letter-spacing:.2em; color:var(--amber); margin:0 0 2px; }
+  .subtitle{ font-size:10px; color:var(--teal); display:flex; align-items:center; gap:4px; margin-top:4px; }
+  .actions{ display:flex; gap:6px; flex-wrap:wrap; }
+  .btn{ display:flex; align-items:center; gap:6px; padding:8px 12px; border-radius:8px; border:none; font-weight:600; font-size:14px; white-space:nowrap; }
+  .btn-amber{ background:var(--amber); color:var(--ink); }
+  .btn-cyan{ background:var(--cyan); color:var(--ink); }
+  .btn-violet{ background:var(--violet); color:var(--ink); }
+  .btn-teal{ background:var(--teal); color:var(--ink); }
+  .btn-red{ background:var(--red); color:#fff; }
+  .btn-ghost{ background:var(--panelAlt); color:var(--textLight); border:1px solid var(--line); }
+  nav.tabs{ display:flex; gap:4px; margin-top:14px; overflow-x:auto; }
+  nav.tabs button{ padding:7px 12px; font-size:14px; border:none; border-radius:6px 6px 0 0; background:transparent; color:var(--muted); white-space:nowrap; }
+  nav.tabs button.active{ background:var(--paper); color:var(--ink); font-weight:600; }
+  main{ padding:14px; max-width:1200px; margin:0 auto; }
+  @media(min-width:640px){ main{ padding:24px; } header{ padding:16px 24px; } }
+
+  /* ---- kpi ---- */
+  .kpi-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  @media(min-width:1024px){ .kpi-grid{ grid-template-columns:repeat(4,1fr); } }
+  .kpi{ display:flex; align-items:center; gap:10px; background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .kpi .icon{ background:var(--bg); border-radius:999px; padding:8px; display:flex; }
+  .kpi .value{ font-size:24px; font-weight:700; font-family:'Oswald',sans-serif; }
+  .kpi .label{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+
+  .panel{ background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .grid2{ display:grid; gap:16px; }
+  @media(min-width:1024px){ .grid2{ grid-template-columns:1fr 1fr; } }
+  .section-title{ font-size:14px; font-weight:600; margin-bottom:12px; }
+
+  /* ---- ticket card ---- */
+  .cards-grid{ display:grid; grid-template-columns:1fr; gap:12px; }
+  @media(min-width:640px){ .cards-grid{ grid-template-columns:1fr 1fr; } }
+  @media(min-width:1024px){ .cards-grid{ grid-template-columns:1fr 1fr 1fr; } }
+  .ticket{ display:flex; background:var(--paper); border:1px solid var(--paperDark); border-radius:8px; overflow:hidden; text-align:left; box-shadow:0 2px 6px rgba(0,0,0,.25); cursor:pointer; transition:transform .1s; }
+  .ticket:hover{ transform:translateY(-2px); }
+  .ticket .stub{ width:64px; flex-shrink:0; background:var(--ink); border-right:2px dashed var(--paperDark); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 4px; }
+  .ticket .stub .num{ font-size:9px; letter-spacing:.1em; color:var(--muted); margin-top:4px; }
+  .ticket .body{ flex:1; padding:10px 12px; min-width:0; }
+  .ticket h4{ font-size:14px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ticket .zone{ font-size:12px; color:#5B6B75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+  .ticket .row{ display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+  .badge{ display:inline-block; padding:2px 7px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; border:1px solid; border-radius:3px; transform:rotate(-1deg); }
+  .prio-dot{ display:inline-flex; align-items:center; gap:5px; font-size:12px; }
+  .prio-dot .dot{ width:8px; height:8px; border-radius:999px; display:inline-block; }
+
+  /* ---- chantier card ---- */
+  .chantier-card{ text-align:left; width:100%; background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:14px; cursor:pointer; }
+  .chantier-card .num{ font-size:10px; letter-spacing:.1em; color:var(--muted); }
+  .chantier-card h4{ font-size:14px; font-weight:600; color:var(--textLight); }
+  .progress-bar{ height:6px; border-radius:999px; background:var(--bg); margin-top:8px; overflow:hidden; }
+  .progress-bar .fill{ height:100%; border-radius:999px; }
+
+  /* ---- calendar ---- */
+  .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .cal-head button{ background:none; border:none; color:var(--muted); padding:4px; display:flex; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal-dow{ text-align:center; font-size:10px; color:var(--muted); }
+  .cal-cell{ aspect-ratio:1; border-radius:6px; border:1px solid transparent; background:transparent; color:var(--textLight); font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  .cal-cell.today{ border-color:var(--amber); }
+  .cal-cell.selected{ background:var(--line); }
+  .cal-dots{ display:flex; gap:2px; }
+  .cal-dots span{ width:5px; height:5px; border-radius:999px; }
+
+  /* ---- room tiles ---- */
+  .rooms-toolbar{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .legend{ font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .legend .sw{ width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .room-zone-title{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px; }
+  .room-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(56px,1fr)); gap:6px; }
+  .room-tile{ border-radius:6px; padding:9px 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; font-family:'IBM Plex Mono',monospace; background:var(--panelAlt); border:1px solid var(--line); color:var(--textLight); }
+  .room-tile.blocked{ background:rgba(217,97,79,.15); border-color:var(--red); color:var(--red); }
+
+  /* ---- societe row ---- */
+  .soc-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  .soc-row .info{ min-width:0; flex:1; cursor:pointer; }
+  .soc-row h4{ font-size:14px; font-weight:600; display:inline; }
+  .soc-row p{ margin:2px 0 0; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .soc-actions{ display:flex; gap:6px; flex-shrink:0; }
+  .icon-btn{ padding:8px; border-radius:6px; border:none; display:flex; }
+
+  /* ---- filters ---- */
+  .filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .search-box{ flex:1; min-width:180px; display:flex; align-items:center; gap:8px; background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  .search-box input{ background:transparent; border:none; outline:none; color:var(--textLight); flex:1; }
+  select.filter-select{ background:var(--panelAlt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:var(--textLight); }
+
+  /* ---- modal ---- */
+  .overlay{ position:fixed; inset:0; background:rgba(8,14,19,.7); z-index:50; display:flex; align-items:flex-end; justify-content:center; }
+  @media(min-width:640px){ .overlay{ align-items:center; } }
+  .modal{ width:100%; max-width:560px; max-height:92vh; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px 14px 0 0; padding:20px; }
+  @media(min-width:640px){ .modal{ border-radius:14px; } }
+  .modal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .modal-head button{ background:none; border:none; color:var(--muted); display:flex; }
+  .field{ margin-bottom:12px; }
+  .field label{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:4px; }
+  .field input, .field select, .field textarea{ width:100%; padding:9px 11px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--textLight); }
+  .field textarea{ min-height:64px; resize:vertical; }
+  .field-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .field-row3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .modal-footer{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:12px; margin-top:6px; border-top:1px solid var(--line); }
+  .modal-footer .right{ display:flex; gap:8px; }
+  .link-btn{ background:none; border:none; font-size:13px; color:var(--muted); padding:8px 4px; }
+  .checkbox-row{ display:flex; align-items:center; gap:8px; margin-bottom:16px; }
+
+  /* ---- toasts ---- */
+  #toastRoot{ position:fixed; top:12px; right:12px; left:12px; z-index:60; display:flex; flex-direction:column; gap:8px; pointer-events:none; max-width:360px; margin-left:auto; }
+  .toast{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font-size:13px; display:flex; gap:8px; align-items:flex-start; box-shadow:0 4px 14px rgba(0,0,0,.35); pointer-events:auto; }
+
+  /* ---- notif bell ---- */
+  .bell-wrap{ position:relative; }
+  .bell-btn{ position:relative; padding:9px; border-radius:8px; background:var(--panelAlt); border:1px solid var(--line); color:var(--textLight); display:flex; }
+  .bell-count{ position:absolute; top:-4px; right:-4px; background:var(--red); color:#fff; font-size:10px; font-weight:700; border-radius:999px; min-width:16px; height:16px; padding:0 3px; display:flex; align-items:center; justify-content:center; }
+  .notif-panel{ position:absolute; right:0; margin-top:8px; width:320px; max-width:85vw; max-height:380px; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; z-index:50; box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  .notif-panel .head{ padding:10px 12px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); border-bottom:1px solid var(--line); }
+  .notif-item{ padding:10px 12px; display:flex; gap:8px; border-bottom:1px solid var(--line); }
+  .notif-item p{ margin:0; font-size:12px; }
+  .notif-item .time{ font-size:10px; color:var(--muted); margin-top:2px; font-family:'IBM Plex Mono',monospace; }
+
+  /* ---- report ---- */
+  .report-toolbar{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:18px; }
+  .period-btns{ display:flex; align-items:center; gap:6px; font-size:14px; color:var(--muted); }
+  .period-btns button{ padding:5px 12px; border-radius:6px; border:1px solid var(--line); background:var(--panelAlt); color:var(--textLight); }
+  .period-btns button.active{ background:var(--amber); color:var(--ink); }
+  .report-doc{ background:var(--paper); color:var(--ink); border-radius:8px; padding:24px; }
+  .report-doc h2{ font-size:20px; margin-top:4px; }
+  .report-doc table{ width:100%; font-size:14px; border-collapse:collapse; }
+  .report-doc th{ text-align:left; font-weight:500; color:#8A7A5C; padding:4px 0; }
+  .report-doc td{ padding:6px 0; border-top:1px solid #D9CFB8; }
+  .report-stat .v{ font-size:22px; font-weight:700; font-family:'Oswald',sans-serif; }
+  .report-stat .l{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8A7A5C; }
+  .report-stats-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:18px; }
+  @media(min-width:640px){ .report-stats-grid{ grid-template-columns:repeat(4,1fr); } }
+
+  #loadingScreen{ position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:100; }
+  .spin{ animation:spin 1s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  @media print {
+    .no-print{ display:none !important; }
+    body{ background:#fff !important; color:#000 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loadingScreen"><i data-lucide="loader-2" class="spin" color="#E4924A" width="28" height="28"></i></div>
+<div id="toastRoot"></div>
+
+<header class="no-print">
+  <div class="header-top">
+    <div>
+      <p class="eyebrow">Ibis · Ibis Budget — Porte de Montreuil</p>
+      <h1 style="font-size:22px;">Gestion technique & chantiers</h1>
+      <p class="subtitle"><i data-lucide="users" width="12" height="12"></i> Données partagées en temps réel — visibles par toute l'équipe</p>
+    </div>
+    <div class="actions">
+      <div class="bell-wrap">
+        <button class="bell-btn" id="bellBtn"><i data-lucide="bell" width="17" height="17"></i><span class="bell-count" id="bellCount" style="display:none;"></span></button>
+        <div id="notifPanel" style="display:none;"></div>
+      </div>
+      <button class="btn btn-violet" data-action="open-societe-new"><i data-lucide="building-2" width="16" height="16"></i><span class="hide-sm">Société</span></button>
+      <button class="btn btn-cyan" data-action="open-chantier-new"><i data-lucide="hard-hat" width="16" height="16"></i><span class="hide-sm">Chantier</span></button>
+      <button class="btn btn-amber" data-action="open-task-new"><i data-lucide="plus" width="16" height="16"></i><span class="hide-sm">Intervention</span></button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabNav">
+    <button data-tab="dashboard" class="active">Tableau de bord</button>
+    <button data-tab="tasks">Interventions</button>
+    <button data-tab="chantiers">Travaux & chantiers</button>
+    <button data-tab="chambres">Chambres</button>
+    <button data-tab="societes">Sociétés sur site</button>
+    <button data-tab="report">Rapport direction</button>
+  </nav>
+</header>
+
+<main id="main"></main>
+<div id="modalRoot"></div>
+
+<style>
+  @media(max-width:767px){ .hide-sm{ display:none; } }
+</style>
+
+<!-- ============== FIREBASE ============== -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot,
+  query, orderBy, limit
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ==========================================================================
+// ⚠️ À REMPLIR : collez ici la config de VOTRE projet Firebase
+// (Console Firebase → Paramètres du projet → Vos applications → SDK config)
+// ==========================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyD_Gr3FgQ592MAtYRXF7lEjbnbkF2yolfs",
+  authDomain: "gestion-hotel-588da.firebaseapp.com",
+  databaseURL: "https://gestion-hotel-588da-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "gestion-hotel-588da",
+  storageBucket: "gestion-hotel-588da.firebasestorage.app",
+  messagingSenderId: "574664546848",
+  appId: "1:574664546848:web:4d5d06b37cc9bf90effa45",
+  measurementId: "G-FTEZ3J23N1"
+};
+// ==========================================================================
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const col = (name) => collection(db, name);
+
+window.__fb = { db, col, setDoc, deleteDoc, onSnapshot, doc, query, orderBy, limit };
+window.dispatchEvent(new Event("firebase-ready"));
+</script>
+
+<!-- ============== APP LOGIC ============== -->
+<script>
+// ---------------------------------------------------------------------------
+// Design tokens / constantes
+// ---------------------------------------------------------------------------
+const CHANTIER_PALETTE = ["#E4924A","#5FB3D9","#9A8CC2","#4FA88A","#D9614F","#C79A4B","#6E9AA8"];
+
+const CATEGORIES = [
+  { key:"Électricité", icon:"zap", color:"#E4924A" },
+  { key:"Plomberie", icon:"droplet", color:"#5FB3D9" },
+  { key:"CVC", icon:"wind", color:"#9A8CC2" },
+  { key:"Sécurité incendie", icon:"flame", color:"#D9614F" },
+  { key:"Serrurerie", icon:"door-closed", color:"#7E97A6" },
+  { key:"Peinture / Finitions", icon:"paintbrush", color:"#4FA88A" },
+  { key:"Mobilier", icon:"sofa", color:"#E1D8C4" },
+  { key:"Autre", icon:"wrench", color:"#DCE6EA" },
+];
+const PRIORITES = [
+  { key:"Basse", color:"#7E97A6" }, { key:"Moyenne", color:"#5FB3D9" },
+  { key:"Haute", color:"#E4924A" }, { key:"Urgente", color:"#D9614F" },
+];
+const STATUTS_TACHE = ["À faire","En cours","En attente","Terminé","Annulé"];
+const STATUTS_CHANTIER = ["Planifié","En cours","Suspendu","Terminé"];
+const MOTIFS_BLOCAGE = ["Panne technique","Travaux / rénovation","Dégât des eaux","Sinistre","Nettoyage approfondi","Contrôle sécurité","Autre"];
+const TACHE_COLORS = { "À faire":"#7E97A6", "En cours":"#5FB3D9", "En attente":"#E4924A", "Terminé":"#4FA88A", "Annulé":"#D9614F" };
+const CHANTIER_COLORS = { "Planifié":"#7E97A6", "En cours":"#5FB3D9", "Suspendu":"#E4924A", "Terminé":"#4FA88A" };
+const SOCIETE_COLORS = { "Attendu":"#7E97A6", "Sur site":"#4FA88A", "Parti":"#9A8CC2" };
+
+const ZONES = {
+  "Ibis Budget": {
+      "0 - RDC": ["Bureau Back office", "Escalier", "Espace Attente", "Hall Accueil", "Local Poubelles", "Panoramique budget", "Réception Desk"],
+      "0+ Rez de Dalle": ["Salle petit Dejeuner"],
+      "2": ["#201","#202","#203","#204","#205","#206","#207","#208","#209","#210","#211","#212","#214","#215","#216","#217","#218","#219","#220","#221","#222","#223","#224","#225","#226","#228","Ascenseur 1 N+2","Ascenseur 2 N+2","Ascenseur 3 N+2","Ascenseur Service N+2","Couloir de circulation N+2","Escalier A N+2","Escalier B N+2","Escalier C N+2","Lingerie N+2"],
+      "3": ["#301","#302","#303","#304","#305","#306","#307","#308","#309","#310","#311","#312","#314","#315","#316","#317","#318","#319","#320","#321","#322","#323","#324","#325","#326","#328","Ascenseur 1 N+3","Ascenseur 2 N+3","Ascenseur 3 N+3","Ascenseur Service N+3","Circulations N+3","Escalier A N+3","Escalier B N+3","Escalier C N+3","Lingerie N+3"],
+      "4": ["#401","#402","#403","#404","#405","#406","#407","#408","#409","#410","#411","#412","#414","#415","#416","#417","#418","#419","#420","#421","#422","#423","#424","#425","#426","#428","Ascenseur 1 N+4","Ascenseur 2 N+4","Ascenseur 3 N+4","Ascenseur service N+4","Circulations N+4","Escalier A N+4","Escalier B N+4","Escalier C N+4","Lingerie N+4"],
+      "5": ["#501","#502","#503","#504","#505","#506","#507","#508","#509","#510","#511","#512","#514","#515","#516","#517","#518","#519","#520","#521","#522","#523","#524","#525","#526","#528","Ascenseur 1 N+5","Ascenseur 2 N+5","Ascenseur 3 N+5","Ascenseur service N+5","Circulations N+5","Escalier A N+5","Escalier B N+5","Escalier C N+5","Lingerie N+5"],
+      "6": ["#601","#602","#603","#604","#605","#606","#607","#608","#609","#610","#611","#612","#614","#615","#616","#617","#618","#619","#620","#621","#622","#623","#624","#625","#626","#628","Ascenseur service N+12","Ascenseur 1 N+6","Ascenseur 2 N+6","Ascenseur 3 N+6","Circulations N+6","Escalier A N+6","Escalier B N+6","Escalier C N+6","Lingerie N+6"],
+      "7": ["#701","#702","#703","#704","#705","#706","#707","#708","#709","#710","#711","#712","#714","#715","#716","#717","#718","#719","#720","#721","#722","#723","#724","#725","#726","#728","Ascenseur 1 N+7","Ascenseur 2 N+7","Ascenseur 3 N+7","Ascenseur Service N+7","Circulations N+7","Escalier A N+7","Escalier B N+7","Escalier C N+7","Lingerie N+7"],
+      "Extérieurs": ["Abords"],
+  },
+  "Ibis": {
+      "0 - RDC": ["Ascenseur 1000kg","Ascenseur 630 kg","Bagagerie","Bureau Back office","Escalier","Espace Attente","Hall Accueil","Laverie","Local Autocom","Local TGBT","Réception Desk","Triplex 1","Triplex 2","Triplex 3","panoramique ibis"],
+      "0+ Mezzanine": ["Bureau Directrice","Bureau Resp Technique","Bureau Resp Adjoint","Bureau Admin","Atelier","Resp Resto et F&B","Bureau Gouvernante","Bureau LCS","Lingerie","Reserve produit entretien","Local archive","Local CSE","Reserve Boissons","Sanitaire Homme","Sanitaires Femmes","Vestiaire Femmes","Vestiaire Hommes"],
+      "0+ Rez de Dalle": ["Bar","Cuisine","Laverie RD","Refectoire Perso","Reserve Restaurant","Restaurant","Salle Cobalt","Salle Magenta","Salle Safran","Sanitaires F","Sanitaires H","Sanitaires Perso","Sanitaires PMR"],
+      "8": ["#801","#802","#803","#804","#805","#806","#807","#808","#809","#810","#811","#812","#814","#815","#816","#817","#818","#819","#820","#821","#822","#823","#824","#825","#826","#828","Ascenseur 1 N+8","Ascenseur 2 N+8","Ascenseur 3 N+8","Ascenseur Service N+8","Couloir de circulation N+8","Escalier A N+8","Escalier B N+8","Lingerie N+8"],
+      "9": ["#901","#902","#903","#904","#905","#906","#907","#908","#909","#910","#911","#912","#914","#915","#916","#917","#918","#919","#920","#921","#922","#923","#924","#925","#926","#928","Ascenseur 1 N+9","Ascenseur 2 N+9","Ascenseur 3 N+9","Ascenseur Service N+9","Circulations N+9","Escalier A N+9","Escalier B N+9","Lingerie N+9"],
+      "10": ["#1001","#1002","#1003","#1004","#1005","#1006","#1007","#1008","#1009","#1010","#1011","#1012","#1014","#1015","#1016","#1017","#1018","#1019","#1020","#1021","#1022","#1023","#1024","#1025","#1026","#1028","Ascenseur 1 N+10","Ascenseur 2 N+10","Ascenseur 3 N+10","Ascenseur service N+10","Circulations N+10","Escalier A N+10","Escalier B N+10","Lingerie N+10"],
+      "11": ["#1101","#1102","#1103","#1104","#1105","#1106","#1107","#1108","#1109","#1110","#1111","#1112","#1114","#1115","#1116","#1117","#1118","#1119","#1120","#1121","#1122","#1123","#1124","#1125","#1126","#1128","Ascenseur 1 N+11","Ascenseur 2 N+11","Ascenseur 3 N+11","Ascenseur service N+11","Circulations N+11","Escalier A N+11","Escalier B N+11","Lingerie N+11"],
+      "12": ["#1201","#1202","#1203","#1204","#1205","#1206","#1207","#1208","#1209","#1210","#1211","#1212","#1214","#1215","#1216","#1217","#1218","#1219","#1220","#1221","#1222","#1223","#1224","#1225","#1226","#1228","Ascenseur 1 N+12","Ascenseur 2 N+12","Ascenseur 3 N+12","Ascenseur service N+12","Circulations N+12","Escalier A N+12","Escalier B N+12","Lingerie N+12"],
+      "14": ["#1401","#1402","#1403","#1404","#1405","#1406","#1407","#1408","#1409","#1410","#1411","#1412","#1414","#1415","#1416","#1417","#1418","#1419","#1420","#1421","#1422","#1423","#1424","#1425","#1426","#1428","Ascenseur 1 N+14","Ascenseur 2 N+14","Ascenseur 3 N+14","Ascenseur Service N+14","Circulations N+14","Escalier A N+14","Escalier B N+14","Lingerie N+14"],
+      "15": ["#1501","#1502","#1503","#1504","#1505","#1506","#1507","#1508","#1509","#1510","#1511","#1512","#1514","#1515","#1516","#1517","#1518","#1519","#1520","#1521","#1522","#1523","#1524","#1525","#1526","#1528","Ascenseur 1 N+15","Ascenseur 2 N+15","Ascenseur 3 N+15","Ascenseur Service N+15","Circulations N+15","Escalier A N+15","Escalier B N+15","Lingerie N+15"],
+      "16": ["Chaufferie","Local CTA chambre","Local Production Eau glacée","Machinerie","Toiture"],
+      "Extérieurs": ["Abords","Parking extérieurs"],
+      "-1": ["Local Arrivé eau de ville","Machinerie 1000kg"],
+      "-2": ["Local surpresseur"],
+      "-3": ["Local groupe électrogène"],
+  },
+};
+const BATIMENTS = Object.keys(ZONES);
+const isRoomLabel = (s) => typeof s === "string" && s.startsWith("#");
+const roomKeyOf = (b,z,s) => `${b}__${z}__${s}`.replace(/[\/\s]+/g,"-");
+const ALL_ROOMS = (() => {
+  const rooms = [];
+  Object.entries(ZONES).forEach(([batiment, zones]) => {
+    Object.entries(zones).forEach(([zoneEtage, sousZones]) => {
+      sousZones.forEach((sz) => { if (isRoomLabel(sz)) rooms.push({ batiment, zoneEtage, sousZone: sz, key: roomKeyOf(batiment, zoneEtage, sz) }); });
+    });
+  });
+  return rooms;
+})();
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const uid = () => Math.random().toString(36).slice(2,9);
+const todayISO = () => new Date().toISOString().slice(0,10);
+const fmtDate = (iso) => !iso ? "—" : new Date(iso).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"});
+const fmtTime = (iso) => !iso ? "—" : new Date(iso).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+function fmtRelative(iso){
+  const mins = Math.round((Date.now()-new Date(iso).getTime())/60000);
+  if (mins < 1) return "à l'instant";
+  if (mins < 60) return `il y a ${mins} min`;
+  const hrs = Math.round(mins/60); if (hrs < 24) return `il y a ${hrs} h`;
+  return `il y a ${Math.round(hrs/24)} j`;
+}
+const catMeta = (k) => CATEGORIES.find(c=>c.key===k) || CATEGORIES[CATEGORIES.length-1];
+const prioMeta = (k) => PRIORITES.find(p=>p.key===k) || PRIORITES[0];
+const isLate = (t) => t.echeance && t.statut!=="Terminé" && t.statut!=="Annulé" && new Date(t.echeance) < new Date(new Date().toDateString());
+function nextNum(list, prefix){
+  const max = list.reduce((m,t)=>{ const n=parseInt((t.numero||`${prefix}-0000`).split("-")[1],10); return isNaN(n)?m:Math.max(m,n); },0);
+  return `${prefix}-${String(max+1).padStart(4,"0")}`;
+}
+function escapeHtml(s){ return String(s??"").replace(/[&<>"']/g, (c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function defaultZoneState(){
+  const batiment = BATIMENTS[0]; const zoneEtage = Object.keys(ZONES[batiment])[0]; const sousZone = ZONES[batiment][zoneEtage][0];
+  return { batiment, zoneEtage, sousZone };
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+let state = {
+  tasks: [], chantiers: [], societes: [], chambresBloquees: {}, activity: [],
+  tab: "dashboard", modal: null, roomModal: null,
+  filterStatut: "Tous", filterCat: "Toutes", filterBatiment: "Tous", search: "",
+  chambresBatiment: BATIMENTS[0], monthDate: new Date(), selectedDay: null, reportPeriod: 30,
+};
+let charts = {}; // Chart.js instances to destroy/recreate on re-render
+const knownActivityIds = new Set();
+const LASTSEEN_KEY = "hotel-notif-lastseen";
+let lastSeen = Number(localStorage.getItem(LASTSEEN_KEY) || Date.now());
+
+// ---------------------------------------------------------------------------
+// Toasts
+// ---------------------------------------------------------------------------
+function addToast(message){
+  const root = document.getElementById("toastRoot");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<i data-lucide="bell" width="14" height="14" color="#E4924A" style="margin-top:2px;flex-shrink:0;"></i><span>${escapeHtml(message)}</span>`;
+  root.appendChild(el);
+  lucide.createIcons();
+  setTimeout(()=>el.remove(), 5000);
+}
+
+// ---------------------------------------------------------------------------
+// Firebase wiring (waits for firebase-ready event dispatched by module script)
+// ---------------------------------------------------------------------------
+window.addEventListener("firebase-ready", () => {
+  const { db, col, setDoc, deleteDoc, onSnapshot, doc, query, orderBy, limit } = window.__fb;
+
+  onSnapshot(col("interventions"), (snap) => {
+    state.tasks = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("interventions", err));
+
+  onSnapshot(col("chantiers"), (snap) => {
+    state.chantiers = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("chantiers", err));
+
+  onSnapshot(col("societes"), (snap) => {
+    state.societes = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    render();
+  }, (err) => console.error("societes", err));
+
+  onSnapshot(col("chambresBloquees"), (snap) => {
+    const next = {};
+    snap.docs.forEach(d => next[d.id] = d.data());
+    state.chambresBloquees = next;
+    render();
+  }, (err) => console.error("chambresBloquees", err));
+
+  onSnapshot(query(col("activity"), orderBy("date","desc"), limit(200)), (snap) => {
+    const list = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    list.forEach(a => {
+      if (!knownActivityIds.has(a.id)) {
+        knownActivityIds.add(a.id);
+        if (state.activity.length > 0) addToast(a.message); // ne pas spammer au tout premier chargement
+      }
+    });
+    state.activity = list;
+    renderBell();
+  }, (err) => console.error("activity", err));
+
+  window.__actions = makeActions({ db, col, setDoc, deleteDoc, doc });
+  document.getElementById("loadingScreen").style.display = "none";
+  render();
+});
+
+// Filet de sécurité : si Firebase n'est pas configuré, on l'indique clairement
+setTimeout(() => {
+  if (!window.__fb) {
+    document.getElementById("loadingScreen").innerHTML =
+      '<div style="max-width:420px;text-align:center;padding:24px;color:#DCE6EA;font-family:Inter,sans-serif;">' +
+      '<h2 style="color:#E4924A;margin-bottom:12px;">Configuration Firebase manquante</h2>' +
+      '<p style="font-size:14px;line-height:1.5;">Ouvrez le fichier HTML et renseignez la section <code>firebaseConfig</code> avec les identifiants de votre projet Firebase (voir les instructions fournies).</p></div>';
+  }
+}, 4000);
+
+// ---------------------------------------------------------------------------
+// Actions (CRUD + activity log)
+// ---------------------------------------------------------------------------
+function makeActions({ db, col, setDoc, deleteDoc, doc }){
+  function logActivity(type, message){
+    const id = uid();
+    knownActivityIds.add(id);
+    setDoc(doc(col("activity"), id), { type, message, date: new Date().toISOString() }).catch(console.error);
+    addToast(message);
+  }
+
+  function saveTask(f){
+    if (f.id){
+      const before = state.tasks.find(t=>t.id===f.id);
+      const closing = f.statut==="Terminé" && before && before.statut!=="Terminé";
+      const data = { ...f, cloture: closing ? new Date().toISOString() : (before?.cloture || null) };
+      delete data.id;
+      setDoc(doc(col("interventions"), f.id), data).catch(console.error);
+      if (before && before.statut !== f.statut) logActivity("intervention", `${f.numero} "${f.titre}" → ${f.statut}`);
+    } else {
+      const numero = nextNum(state.tasks, "OT");
+      const id = uid();
+      const data = { ...f, numero, creation:new Date().toISOString(), cloture: f.statut==="Terminé"?new Date().toISOString():null };
+      setDoc(doc(col("interventions"), id), data).catch(console.error);
+      logActivity("intervention", `Nouvelle intervention ${numero} : "${f.titre}"`);
+    }
+    closeModal();
+  }
+  function deleteTask(id){ deleteDoc(doc(col("interventions"), id)).catch(console.error); closeModal(); }
+
+  function saveChantier(f){
+    if (f.id){
+      const before = state.chantiers.find(c=>c.id===f.id);
+      const data = { ...f }; delete data.id;
+      setDoc(doc(col("chantiers"), f.id), data).catch(console.error);
+      if (before && before.statut !== f.statut) logActivity("chantier", `${f.numero} "${f.nom}" → ${f.statut}`);
+    } else {
+      const numero = nextNum(state.chantiers, "CH");
+      const id = uid();
+      setDoc(doc(col("chantiers"), id), { ...f, numero }).catch(console.error);
+      logActivity("chantier", `Nouveau chantier ${numero} : "${f.nom}"`);
+    }
+    closeModal();
+  }
+  function deleteChantier(id){ deleteDoc(doc(col("chantiers"), id)).catch(console.error); closeModal(); }
+
+  function saveSociete(f){
+    if (f.id){
+      const data = { ...f }; delete data.id;
+      setDoc(doc(col("societes"), f.id), data).catch(console.error);
+    } else {
+      const id = uid();
+      setDoc(doc(col("societes"), id), f).catch(console.error);
+      logActivity("societe", `${f.nom} attendue le ${fmtDate(f.dateArriveePrevue)}`);
+    }
+    closeModal();
+  }
+  function deleteSociete(id){ deleteDoc(doc(col("societes"), id)).catch(console.error); closeModal(); }
+  function checkIn(id){
+    const s = state.societes.find(x=>x.id===id); if(!s) return;
+    const data = { ...s, statut:"Sur site", heureArrivee:new Date().toISOString() }; delete data.id;
+    setDoc(doc(col("societes"), id), data).catch(console.error);
+    logActivity("societe", `${s.nom} est arrivée sur site`);
+  }
+  function checkOut(id){
+    const s = state.societes.find(x=>x.id===id); if(!s) return;
+    const data = { ...s, statut:"Parti", heureDepart:new Date().toISOString() }; delete data.id;
+    setDoc(doc(col("societes"), id), data).catch(console.error);
+    logActivity("societe", `${s.nom} a quitté le site`);
+  }
+
+  function blockRoom(room, info){
+    setDoc(doc(col("chambresBloquees"), room.key), { ...info, bloqueLe:new Date().toISOString() }).catch(console.error);
+    logActivity("chambre", `Chambre ${room.sousZone} bloquée — ${info.motif}`);
+    state.roomModal = null; closeModal();
+  }
+  function unblockRoom(room){
+    deleteDoc(doc(col("chambresBloquees"), room.key)).catch(console.error);
+    logActivity("chambre", `Chambre ${room.sousZone} débloquée`);
+    state.roomModal = null; closeModal();
+  }
+
+  return { saveTask, deleteTask, saveChantier, deleteChantier, saveSociete, deleteSociete, checkIn, checkOut, blockRoom, unblockRoom };
+}
+
+// ---------------------------------------------------------------------------
+// Modal helpers
+// ---------------------------------------------------------------------------
+function openModal(html){
+  document.getElementById("modalRoot").innerHTML = `<div class="overlay" id="overlay"><div class="modal">${html}</div></div>`;
+  document.getElementById("overlay").addEventListener("click", (e)=>{ if(e.target.id==="overlay") closeModal(); });
+  lucide.createIcons();
+}
+function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; state.modal = null; state.roomModal = null; }
+
+function selectOptions(arr, selected){
+  return arr.map(v => `<option value="${escapeHtml(v)}" ${v===selected?"selected":""}>${escapeHtml(v)}</option>`).join("");
+}
+
+function zoneSelectorHtml(prefix, batiment, zoneEtage, sousZone){
+  const zoneKeys = Object.keys(ZONES[batiment] || {});
+  const sousZones = (ZONES[batiment] && ZONES[batiment][zoneEtage]) || [];
+  return `
+    <div class="field-row3" style="margin-bottom:12px;">
+      <div class="field" style="margin-bottom:0;"><label>Bâtiment</label>
+        <select id="${prefix}-batiment">${selectOptions(BATIMENTS, batiment)}</select></div>
+      <div class="field" style="margin-bottom:0;"><label>Zone</label>
+        <select id="${prefix}-zone">${selectOptions(zoneKeys, zoneEtage)}</select></div>
+      <div class="field" style="margin-bottom:0;"><label>Sous-zone</label>
+        <select id="${prefix}-sousZone">${selectOptions(sousZones, sousZone)}</select></div>
+    </div>`;
+}
+function wireZoneSelector(prefix, onChange){
+  const bSel = document.getElementById(`${prefix}-batiment`);
+  const zSel = document.getElementById(`${prefix}-zone`);
+  const sSel = document.getElementById(`${prefix}-sousZone`);
+  bSel.addEventListener("change", ()=>{
+    const b = bSel.value; const firstZone = Object.keys(ZONES[b])[0]; const firstSous = ZONES[b][firstZone][0];
+    onChange({ batiment:b, zoneEtage:firstZone, sousZone:firstSous }, true);
+  });
+  zSel.addEventListener("change", ()=>{
+    const b = bSel.value; const z = zSel.value; const firstSous = ZONES[b][z][0];
+    onChange({ batiment:b, zoneEtage:z, sousZone:firstSous }, true);
+  });
+  sSel.addEventListener("change", ()=>{
+    onChange({ batiment:bSel.value, zoneEtage:zSel.value, sousZone:sSel.value }, false);
+  });
+  return () => ({ batiment:bSel.value, zoneEtage:zSel.value, sousZone:sSel.value });
+}
+
+// ---- Task form ----
+function openTaskModal(task){
+  const f = { titre:"", description:"", categorie:CATEGORIES[0].key, priorite:"Moyenne", statut:"À faire", assigneA:"", signalePar:"", echeance:"", ...defaultZoneState(), ...(task||{}) };
+  openModal(`
+    <div class="modal-head"><h3>${task ? `Bon d'intervention ${task.numero}` : "Nouveau bon d'intervention"}</h3><button data-close><i data-lucide="x" width="20" height="20"></i></button></div>
+    <form id="taskForm">
+      <div class="field"><label>Titre*</label><input id="t-titre" required value="${escapeHtml(f.titre)}" placeholder="Ex : Fuite robinet chambre 412"></div>
+      <div class="field"><label>Description</label><textarea id="t-description">${escapeHtml(f.description)}</textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Catégorie</label><select id="t-categorie">${selectOptions(CATEGORIES.map(c=>c.key), f.categorie)}</select></div>
+        <div class="field"><label>Priorité</label><select id="t-priorite">${selectOptions(PRIORITES.map(p=>p.key), f.priorite)}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Statut</label><select id="t-statut">${selectOptions(STATUTS_TACHE, f.statut)}</select></div>
+        <div class="field"><label>Échéance</label><input type="date" id="t-echeance" value="${f.echeance ? f.echeance.slice(0,10) : ""}"></div>
+      </div>
+      ${zoneSelectorHtml("t", f.batiment, f.zoneEtage, f.sousZone)}
+      <div class="field-row">
+        <div class="field"><label>Assigné à</label><input id="t-assigneA" value="${escapeHtml(f.assigneA)}"></div>
+        <div class="field"><label>Signalé par</label><input id="t-signalePar" value="${escapeHtml(f.signalePar)}"></div>
+      </div>
+      <div class="modal-footer">
+        ${task ? `<button type="button" class="link-btn" style="color:#D9614F;" id="t-delete"><i data-lucide="trash-2" width="14" height="14"></i> Supprimer</button>` : "<span></span>"}
+        <div class="right"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button type="submit" class="btn btn-amber">Enregistrer</button></div>
+      </div>
+    </form>
+  `);
+  let zoneState = { batiment:f.batiment, zoneEtage:f.zoneEtage, sousZone:f.sousZone };
+  function onTaskZoneChange(z, changed){
+    zoneState = z;
+    if (changed){
+      document.getElementById("modalRoot").querySelector("form").querySelector(".field-row3").outerHTML = zoneSelectorHtml("t", z.batiment, z.zoneEtage, z.sousZone);
+      wireZoneSelector("t", onTaskZoneChange);
+      lucide.createIcons();
+    }
+  }
+  wireZoneSelector("t", onTaskZoneChange);
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+  if (task) document.getElementById("t-delete").addEventListener("click", ()=>window.__actions.deleteTask(task.id));
+  document.getElementById("taskForm").addEventListener("submit", (e)=>{
+    e.preventDefault();
+    const titre = document.getElementById("t-titre").value.trim();
+    if (!titre) return;
+    const z = zoneState;
+    window.__actions.saveTask({
+      id: task?.id, titre, description:document.getElementById("t-description").value,
+      categorie:document.getElementById("t-categorie").value, priorite:document.getElementById("t-priorite").value,
+      statut:document.getElementById("t-statut").value, echeance:document.getElementById("t-echeance").value,
+      batiment:z.batiment, zoneEtage:z.zoneEtage, sousZone:z.sousZone, zone:`${z.batiment} · ${z.zoneEtage} · ${z.sousZone}`,
+      assigneA:document.getElementById("t-assigneA").value, signalePar:document.getElementById("t-signalePar").value,
+    });
+  });
+}
+
+// ---- Chantier form ----
+function openChantierModal(c){
+  const f = { nom:"", description:"", entreprise:"", categorie:CATEGORIES[0].key, statut:"Planifié", avancement:0, dateDebut:todayISO(), dateFin:todayISO(), budget:"", ...defaultZoneState(), ...(c||{}) };
+  openModal(`
+    <div class="modal-head"><h3>${c ? `Chantier ${c.numero}` : "Nouveau chantier / travaux"}</h3><button data-close><i data-lucide="x" width="20" height="20"></i></button></div>
+    <form id="chantierForm">
+      <div class="field"><label>Nom du chantier*</label><input id="c-nom" required value="${escapeHtml(f.nom)}" placeholder="Ex : Rénovation salles de bain étage 3"></div>
+      <div class="field"><label>Description</label><textarea id="c-description">${escapeHtml(f.description)}</textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Entreprise en charge</label><input id="c-entreprise" value="${escapeHtml(f.entreprise)}"></div>
+        <div class="field"><label>Corps de métier</label><select id="c-categorie">${selectOptions(CATEGORIES.map(x=>x.key), f.categorie)}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Date de début</label><input type="date" id="c-dateDebut" value="${f.dateDebut}"></div>
+        <div class="field"><label>Date de fin prévue</label><input type="date" id="c-dateFin" value="${f.dateFin}"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Statut</label><select id="c-statut">${selectOptions(STATUTS_CHANTIER, f.statut)}</select></div>
+        <div class="field"><label>Budget (€)</label><input type="number" id="c-budget" value="${f.budget}"></div>
+      </div>
+      ${zoneSelectorHtml("c", f.batiment, f.zoneEtage, f.sousZone)}
+      <div class="field"><label>Avancement — <span id="c-avancement-val">${f.avancement}</span>%</label>
+        <input type="range" min="0" max="100" id="c-avancement" value="${f.avancement}" style="width:100%;"></div>
+      <div class="modal-footer">
+        ${c ? `<button type="button" class="link-btn" style="color:#D9614F;" id="c-delete"><i data-lucide="trash-2" width="14" height="14"></i> Supprimer</button>` : "<span></span>"}
+        <div class="right"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button type="submit" class="btn btn-amber">Enregistrer</button></div>
+      </div>
+    </form>
+  `);
+  let zoneState = { batiment:f.batiment, zoneEtage:f.zoneEtage, sousZone:f.sousZone };
+  function onChantierZoneChange(z, changed){
+    zoneState = z;
+    if (changed){
+      document.getElementById("modalRoot").querySelector("form").querySelector(".field-row3").outerHTML = zoneSelectorHtml("c", z.batiment, z.zoneEtage, z.sousZone);
+      wireZoneSelector("c", onChantierZoneChange);
+      lucide.createIcons();
+    }
+  }
+  wireZoneSelector("c", onChantierZoneChange);
+  document.getElementById("c-avancement").addEventListener("input", (e)=>{ document.getElementById("c-avancement-val").textContent = e.target.value; });
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+  if (c) document.getElementById("c-delete").addEventListener("click", ()=>window.__actions.deleteChantier(c.id));
+  document.getElementById("chantierForm").addEventListener("submit", (e)=>{
+    e.preventDefault();
+    const nom = document.getElementById("c-nom").value.trim(); if(!nom) return;
+    const z = zoneState;
+    window.__actions.saveChantier({
+      id:c?.id, nom, description:document.getElementById("c-description").value, entreprise:document.getElementById("c-entreprise").value,
+      categorie:document.getElementById("c-categorie").value, dateDebut:document.getElementById("c-dateDebut").value, dateFin:document.getElementById("c-dateFin").value,
+      statut:document.getElementById("c-statut").value, budget:document.getElementById("c-budget").value, avancement:Number(document.getElementById("c-avancement").value),
+      batiment:z.batiment, zoneEtage:z.zoneEtage, sousZone:z.sousZone, zone:`${z.batiment} · ${z.zoneEtage} · ${z.sousZone}`,
+    });
+  });
+}
+
+// ---- Société form ----
+function openSocieteModal(s){
+  const f = { nom:"", contact:"", telephone:"", motif:"", chantierLie:"", statut:"Attendu", dateArriveePrevue:todayISO(), accesRemis:false, heureArrivee:null, heureDepart:null, ...defaultZoneState(), ...(s||{}) };
+  const chantierOptions = `<option value="">Aucun</option>` + state.chantiers.map(c=>`<option value="${escapeHtml(c.numero)}" ${f.chantierLie===c.numero?"selected":""}>${escapeHtml(c.numero)} — ${escapeHtml(c.nom)}</option>`).join("");
+  openModal(`
+    <div class="modal-head"><h3>${s ? escapeHtml(s.nom) : "Nouvelle société"}</h3><button data-close><i data-lucide="x" width="20" height="20"></i></button></div>
+    <form id="societeForm">
+      <div class="field"><label>Nom de la société*</label><input id="s-nom" required value="${escapeHtml(f.nom)}" placeholder="Ex : SOCOTEC, Otis, ABC Plomberie..."></div>
+      <div class="field-row">
+        <div class="field"><label>Contact</label><input id="s-contact" value="${escapeHtml(f.contact)}"></div>
+        <div class="field"><label>Téléphone</label><input id="s-telephone" value="${escapeHtml(f.telephone)}"></div>
+      </div>
+      <div class="field"><label>Motif d'intervention</label><input id="s-motif" value="${escapeHtml(f.motif)}" placeholder="Contrôle ascenseur, maintenance CVC..."></div>
+      ${zoneSelectorHtml("s", f.batiment, f.zoneEtage, f.sousZone)}
+      <div class="field-row">
+        <div class="field"><label>Chantier lié (optionnel)</label><select id="s-chantierLie">${chantierOptions}</select></div>
+        <div class="field"><label>Arrivée prévue</label><input type="date" id="s-dateArriveePrevue" value="${f.dateArriveePrevue}"></div>
+      </div>
+      <div class="checkbox-row"><input type="checkbox" id="s-accesRemis" ${f.accesRemis?"checked":""}><label for="s-accesRemis" style="margin:0;text-transform:none;font-size:14px;color:var(--textLight);">Badge / clé remis</label></div>
+      <div class="modal-footer">
+        ${s ? `<button type="button" class="link-btn" style="color:#D9614F;" id="s-delete"><i data-lucide="trash-2" width="14" height="14"></i> Supprimer</button>` : "<span></span>"}
+        <div class="right"><button type="button" class="btn btn-ghost" data-close>Annuler</button><button type="submit" class="btn btn-amber">Enregistrer</button></div>
+      </div>
+    </form>
+  `);
+  let zoneState = { batiment:f.batiment, zoneEtage:f.zoneEtage, sousZone:f.sousZone };
+  function onSocieteZoneChange(z, changed){
+    zoneState = z;
+    if (changed){
+      document.getElementById("modalRoot").querySelector("form").querySelector(".field-row3").outerHTML = zoneSelectorHtml("s", z.batiment, z.zoneEtage, z.sousZone);
+      wireZoneSelector("s", onSocieteZoneChange);
+      lucide.createIcons();
+    }
+  }
+  wireZoneSelector("s", onSocieteZoneChange);
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+  if (s) document.getElementById("s-delete").addEventListener("click", ()=>window.__actions.deleteSociete(s.id));
+  document.getElementById("societeForm").addEventListener("submit", (e)=>{
+    e.preventDefault();
+    const nom = document.getElementById("s-nom").value.trim(); if(!nom) return;
+    const z = zoneState;
+    window.__actions.saveSociete({
+      id:s?.id, nom, contact:document.getElementById("s-contact").value, telephone:document.getElementById("s-telephone").value,
+      motif:document.getElementById("s-motif").value, chantierLie:document.getElementById("s-chantierLie").value,
+      dateArriveePrevue:document.getElementById("s-dateArriveePrevue").value, accesRemis:document.getElementById("s-accesRemis").checked,
+      statut: f.statut, heureArrivee:f.heureArrivee, heureDepart:f.heureDepart,
+      batiment:z.batiment, zoneEtage:z.zoneEtage, sousZone:z.sousZone, zone:`${z.batiment} · ${z.zoneEtage} · ${z.sousZone}`,
+    });
+  });
+}
+
+// ---- Room block modal ----
+function openRoomModal(room){
+  const info = state.chambresBloquees[room.key];
+  if (info){
+    openModal(`
+      <div class="modal-head"><h3>${escapeHtml(room.sousZone)} — Bloquée</h3><button data-close><i data-lucide="x" width="20" height="20"></i></button></div>
+      <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:16px;">
+        <p style="font-size:11px;text-transform:uppercase;color:var(--muted);margin:0 0 4px;">Motif du blocage</p>
+        <p style="font-size:14px;font-weight:600;color:var(--red);margin:0;">${escapeHtml(info.motif)}</p>
+        ${info.motifDetail ? `<p style="font-size:14px;margin:6px 0 0;">${escapeHtml(info.motifDetail)}</p>` : ""}
+        <p class="mono" style="font-size:11px;color:var(--muted);margin:8px 0 0;">Bloquée le ${fmtDate(info.bloqueLe)} ${info.bloquePar?`par ${escapeHtml(info.bloquePar)}`:""}</p>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-ghost" data-close>Fermer</button>
+        <button class="btn btn-teal" id="unblockBtn"><i data-lucide="unlock" width="15" height="15"></i> Débloquer la chambre</button>
+      </div>
+    `);
+    document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+    document.getElementById("unblockBtn").addEventListener("click", ()=>window.__actions.unblockRoom(room));
+  } else {
+    openModal(`
+      <div class="modal-head"><h3>Bloquer ${escapeHtml(room.sousZone)}</h3><button data-close><i data-lucide="x" width="20" height="20"></i></button></div>
+      <p class="muted" style="font-size:12px;margin:0 0 12px;">${escapeHtml(room.batiment)} · ${escapeHtml(room.zoneEtage)}</p>
+      <form id="blockForm">
+        <div class="field"><label>Motif du blocage* (obligatoire)</label><select id="b-motif" required>${selectOptions(MOTIFS_BLOCAGE, MOTIFS_BLOCAGE[0])}</select></div>
+        <div class="field"><label>Précision</label><textarea id="b-detail" placeholder="Détails du problème..."></textarea></div>
+        <div class="field"><label>Bloquée par</label><input id="b-par" placeholder="Votre nom"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+          <button type="submit" class="btn btn-red"><i data-lucide="lock" width="15" height="15"></i> Bloquer la chambre</button>
+        </div>
+      </form>
+    `);
+    document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", closeModal));
+    document.getElementById("blockForm").addEventListener("submit", (e)=>{
+      e.preventDefault();
+      window.__actions.blockRoom(room, { motif:document.getElementById("b-motif").value, motifDetail:document.getElementById("b-detail").value, bloquePar:document.getElementById("b-par").value });
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bell / notifications
+// ---------------------------------------------------------------------------
+function renderBell(){
+  const unread = state.activity.filter(a => new Date(a.date) > new Date(lastSeen)).length;
+  const countEl = document.getElementById("bellCount");
+  countEl.style.display = unread > 0 ? "flex" : "none";
+  countEl.textContent = unread > 9 ? "9+" : unread;
+}
+const ACTIVITY_ICON = { intervention:"wrench", chantier:"hard-hat", societe:"building-2", chambre:"bed-double" };
+document.getElementById("bellBtn").addEventListener("click", () => {
+  const panel = document.getElementById("notifPanel");
+  const isOpen = panel.style.display === "block";
+  if (isOpen){ panel.style.display = "none"; return; }
+  panel.className = "notif-panel"; panel.style.display = "block";
+  panel.innerHTML = `<div class="head">Journal d'activité</div>` +
+    (state.activity.length===0 ? `<p class="muted" style="font-size:13px;padding:16px;">Aucune notification pour le moment.</p>` :
+    state.activity.slice(0,40).map(a=>`
+      <div class="notif-item"><i data-lucide="${ACTIVITY_ICON[a.type]||'bell'}" width="14" height="14" style="margin-top:2px;flex-shrink:0;"></i>
+        <div><p>${escapeHtml(a.message)}</p><p class="time">${fmtRelative(a.date)}</p></div></div>
+    `).join(""));
+  lucide.createIcons();
+  lastSeen = Date.now(); localStorage.setItem(LASTSEEN_KEY, String(lastSeen)); renderBell();
+});
+document.addEventListener("click", (e)=>{
+  const panel = document.getElementById("notifPanel");
+  if (panel.style.display === "block" && !e.target.closest(".bell-wrap")) panel.style.display = "none";
+});
+
+// ---------------------------------------------------------------------------
+// Tabs / event delegation
+// ---------------------------------------------------------------------------
+document.getElementById("tabNav").addEventListener("click", (e)=>{
+  const btn = e.target.closest("button[data-tab]"); if(!btn) return;
+  state.tab = btn.dataset.tab;
+  document.querySelectorAll("#tabNav button").forEach(b=>b.classList.toggle("active", b===btn));
+  render();
+});
+document.addEventListener("click", (e)=>{
+  const actionEl = e.target.closest("[data-action]");
+  if (!actionEl) return;
+  const action = actionEl.dataset.action;
+  if (action === "open-task-new") openTaskModal(null);
+  if (action === "open-chantier-new") openChantierModal(null);
+  if (action === "open-societe-new") openSocieteModal(null);
+});
+
+// ---------------------------------------------------------------------------
+// Render — Dashboard
+// ---------------------------------------------------------------------------
+function computeDerived(){
+  const tasks = state.tasks;
+  const ouvertes = tasks.filter(t=>t.statut!=="Terminé" && t.statut!=="Annulé");
+  const enRetard = tasks.filter(isLate);
+  const urgentesEnCours = tasks.filter(t=>t.priorite==="Urgente" && t.statut!=="Terminé" && t.statut!=="Annulé");
+  const debutMois = new Date(); debutMois.setDate(1); debutMois.setHours(0,0,0,0);
+  const termineesMois = tasks.filter(t=>t.statut==="Terminé" && t.cloture && new Date(t.cloture)>=debutMois);
+  const termineesAvecDuree = tasks.filter(t=>t.statut==="Terminé" && t.cloture);
+  const dureeMoyenne = termineesAvecDuree.length ? Math.round(termineesAvecDuree.reduce((s,t)=>s+(new Date(t.cloture)-new Date(t.creation))/86400000,0)/termineesAvecDuree.length) : 0;
+  const parCategorie = CATEGORIES.map(c=>({ name:c.key.split(" ")[0], total:tasks.filter(t=>t.categorie===c.key).length, ouvertes:tasks.filter(t=>t.categorie===c.key && t.statut!=="Terminé" && t.statut!=="Annulé").length }));
+  const buckets = {};
+  tasks.filter(t=>t.statut==="Terminé" && t.cloture).forEach(t=>{
+    const d = new Date(t.cloture); const onejan = new Date(d.getFullYear(),0,1);
+    const week = Math.ceil(((d-onejan)/86400000 + onejan.getDay()+1)/7);
+    const label = `S${week}`; buckets[label] = (buckets[label]||0)+1;
+  });
+  const tendance = Object.entries(buckets).slice(-8).map(([name,terminees])=>({name,terminees}));
+  const chantiersEnCours = state.chantiers.filter(c=>c.statut==="En cours");
+  const societesSurSite = state.societes.filter(s=>s.statut==="Sur site");
+  const societesAttenduesAuj = state.societes.filter(s=>s.statut==="Attendu" && s.dateArriveePrevue===todayISO());
+  const nbChambresBloquees = Object.keys(state.chambresBloquees).length;
+  return { ouvertes, enRetard, urgentesEnCours, termineesMois, dureeMoyenne, parCategorie, tendance, chantiersEnCours, societesSurSite, societesAttenduesAuj, nbChambresBloquees };
+}
+
+function ticketCardHtml(t){
+  const cat = catMeta(t.categorie); const prio = prioMeta(t.priorite); const late = isLate(t);
+  return `
+    <div class="ticket" data-open-task="${t.id}">
+      <div class="stub"><i data-lucide="${cat.icon}" width="18" height="18" color="${cat.color}"></i><span class="num mono">${escapeHtml(t.numero)}</span></div>
+      <div class="body">
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <h4>${escapeHtml(t.titre)}</h4>
+          <span class="badge" style="color:${TACHE_COLORS[t.statut]};border-color:${TACHE_COLORS[t.statut]};">${escapeHtml(t.statut)}</span>
+        </div>
+        <p class="zone">${escapeHtml(t.zone || "Zone non précisée")}</p>
+        <div class="row">
+          <span class="prio-dot"><span class="dot" style="background:${prio.color};"></span>${escapeHtml(t.priorite)}</span>
+          <span class="mono" style="font-size:11px;color:${late?'#D9614F':'#5B6B75'};">${late ? "⚠ en retard" : `éch. ${fmtDate(t.echeance)}`}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function societeRowHtml(s){
+  return `
+    <div class="soc-row">
+      <div class="info" data-open-societe="${s.id}">
+        <h4>${escapeHtml(s.nom)}</h4> <span class="badge" style="color:${SOCIETE_COLORS[s.statut]};border-color:${SOCIETE_COLORS[s.statut]};">${escapeHtml(s.statut)}</span>
+        ${s.accesRemis ? `<i data-lucide="badge-check" width="14" height="14" color="#4FA88A" style="vertical-align:middle;"></i>` : ""}
+        <p>${escapeHtml(s.motif||"—")} ${s.zone?`· ${escapeHtml(s.zone)}`:""} ${s.chantierLie?`· ${escapeHtml(s.chantierLie)}`:""}</p>
+        <p class="mono" style="font-size:11px;">${s.heureArrivee?`Arrivé ${fmtTime(s.heureArrivee)}`:`Prévu le ${fmtDate(s.dateArriveePrevue)}`}${s.heureDepart?` · Parti ${fmtTime(s.heureDepart)}`:""}</p>
+      </div>
+      <div class="soc-actions">
+        ${(s.statut!=="Sur site" && s.statut!=="Parti") ? `<button class="icon-btn" style="background:#4FA88A;" data-checkin="${s.id}"><i data-lucide="log-in" width="15" height="15" color="#1C2A34"></i></button>` : ""}
+        ${s.statut==="Sur site" ? `<button class="icon-btn" style="background:#9A8CC2;" data-checkout="${s.id}"><i data-lucide="log-out" width="15" height="15" color="#1C2A34"></i></button>` : ""}
+      </div>
+    </div>`;
+}
+
+function chantierCardHtml(c){
+  const idx = state.chantiers.findIndex(x=>x.id===c.id);
+  const color = CHANTIER_PALETTE[idx % CHANTIER_PALETTE.length];
+  return `
+    <div class="chantier-card" data-open-chantier="${c.id}" style="border-left:4px solid ${color};">
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <div><span class="num mono">${escapeHtml(c.numero)}</span><h4>${escapeHtml(c.nom)}</h4></div>
+        <span class="badge" style="color:${CHANTIER_COLORS[c.statut]};border-color:${CHANTIER_COLORS[c.statut]};">${escapeHtml(c.statut)}</span>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:4px;">${escapeHtml(c.entreprise||"Entreprise non précisée")} · ${escapeHtml(c.zone||"—")}</p>
+      <div class="progress-bar"><div class="fill" style="width:${c.avancement}%;background:${color};"></div></div>
+      <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;">
+        <span>${fmtDate(c.dateDebut)} → ${fmtDate(c.dateFin)}</span><span>${c.avancement}%</span>
+      </div>
+    </div>`;
+}
+
+function chantierColor(c){ const idx = state.chantiers.findIndex(x=>x.id===c.id); return CHANTIER_PALETTE[idx % CHANTIER_PALETTE.length]; }
+
+function renderDashboard(d){
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><div class="icon"><i data-lucide="wrench" width="18" height="18" color="#5FB3D9"></i></div><div><div class="value">${d.ouvertes.length}</div><div class="label">Interventions ouvertes</div></div></div>
+      <div class="kpi"><div class="icon"><i data-lucide="alert-triangle" width="18" height="18" color="#D9614F"></i></div><div><div class="value">${d.enRetard.length}</div><div class="label">En retard</div></div></div>
+      <div class="kpi"><div class="icon"><i data-lucide="hard-hat" width="18" height="18" color="#9A8CC2"></i></div><div><div class="value">${d.chantiersEnCours.length}</div><div class="label">Chantiers en cours</div></div></div>
+      <div class="kpi"><div class="icon"><i data-lucide="lock" width="18" height="18" color="#D9614F"></i></div><div><div class="value">${d.nbChambresBloquees}</div><div class="label">Chambres bloquées</div></div></div>
+    </div>
+    <div class="grid2" style="margin-top:16px;">
+      <div class="panel"><h3 class="section-title">Interventions par corps de métier</h3><canvas id="chartCat" height="180"></canvas></div>
+      <div class="panel"><h3 class="section-title">Clôturées par semaine</h3><canvas id="chartTrend" height="180"></canvas></div>
+    </div>
+    <div class="grid2" style="margin-top:16px;">
+      <div><h3 class="section-title">Sur site maintenant</h3><div>${d.societesSurSite.map(societeRowHtml).join("") || '<p class="muted" style="font-size:14px;">Aucune société sur site actuellement.</p>'}</div></div>
+      <div><h3 class="section-title">À traiter en priorité</h3><div>${
+        [...new Map([...d.enRetard, ...d.urgentesEnCours].map(t=>[t.id,t])).values()].slice(0,4).map(ticketCardHtml).join("") ||
+        '<p class="muted" style="font-size:14px;">Rien d’urgent — bon travail 👍</p>'
+      }</div></div>
+    </div>`;
+}
+
+function drawDashboardCharts(d){
+  if (charts.cat) charts.cat.destroy();
+  if (charts.trend) charts.trend.destroy();
+  const catCtx = document.getElementById("chartCat");
+  if (catCtx) charts.cat = new Chart(catCtx, {
+    type:"bar",
+    data:{ labels:d.parCategorie.map(c=>c.name), datasets:[
+      { label:"Total", data:d.parCategorie.map(c=>c.total), backgroundColor:"#2C4152" },
+      { label:"Ouvertes", data:d.parCategorie.map(c=>c.ouvertes), backgroundColor:"#E4924A" },
+    ]},
+    options:{ responsive:true, plugins:{legend:{labels:{color:"#DCE6EA"}}}, scales:{ x:{ticks:{color:"#7E97A6"},grid:{color:"#2C4152"}}, y:{ticks:{color:"#7E97A6",precision:0},grid:{color:"#2C4152"}} } }
+  });
+  const trendCtx = document.getElementById("chartTrend");
+  if (trendCtx) charts.trend = new Chart(trendCtx, {
+    type:"line",
+    data:{ labels:d.tendance.map(t=>t.name), datasets:[{ label:"Terminées", data:d.tendance.map(t=>t.terminees), borderColor:"#4FA88A", backgroundColor:"#4FA88A", tension:.3 }] },
+    options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ x:{ticks:{color:"#7E97A6"},grid:{color:"#2C4152"}}, y:{ticks:{color:"#7E97A6",precision:0},grid:{color:"#2C4152"}} } }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Render — Interventions
+// ---------------------------------------------------------------------------
+function renderTasks(){
+  const filtered = state.tasks
+    .filter(t=>state.filterStatut==="Tous"||t.statut===state.filterStatut)
+    .filter(t=>state.filterCat==="Toutes"||t.categorie===state.filterCat)
+    .filter(t=>state.filterBatiment==="Tous"||t.batiment===state.filterBatiment)
+    .filter(t=>!state.search.trim()||(t.titre+" "+(t.zone||"")+" "+(t.assigneA||"")).toLowerCase().includes(state.search.toLowerCase()))
+    .sort((a,b)=>new Date(b.creation)-new Date(a.creation));
+  return `
+    <div class="filters">
+      <div class="search-box"><i data-lucide="search" width="15" height="15" color="#7E97A6"></i><input id="taskSearch" placeholder="Rechercher..." value="${escapeHtml(state.search)}"></div>
+      <select class="filter-select" id="filterStatut"><option>Tous</option>${selectOptions(STATUTS_TACHE, state.filterStatut)}</select>
+      <select class="filter-select" id="filterCat"><option>Toutes</option>${selectOptions(CATEGORIES.map(c=>c.key), state.filterCat)}</select>
+      <select class="filter-select" id="filterBatiment"><option>Tous</option>${selectOptions(BATIMENTS, state.filterBatiment)}</select>
+    </div>
+    <div class="cards-grid">
+      ${filtered.map(ticketCardHtml).join("") || '<p class="muted" style="grid-column:1/-1;text-align:center;padding:32px 0;">Aucune intervention ne correspond à ces filtres.</p>'}
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Render — Chantiers & calendrier
+// ---------------------------------------------------------------------------
+function renderCalendar(){
+  const md = state.monthDate; const year = md.getFullYear(); const month = md.getMonth();
+  const first = new Date(year, month, 1); const startOffset = (first.getDay()+6)%7;
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const cells = []; for (let i=0;i<startOffset;i++) cells.push(null); for (let d=1;d<=daysInMonth;d++) cells.push(new Date(year,month,d));
+  const monthLabel = md.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  return `
+    <div class="panel">
+      <div class="cal-head">
+        <button id="calPrev"><i data-lucide="chevron-left" width="18" height="18"></i></button>
+        <h3 style="font-size:14px;text-transform:capitalize;">${monthLabel}</h3>
+        <button id="calNext"><i data-lucide="chevron-right" width="18" height="18"></i></button>
+      </div>
+      <div class="cal-grid">${["L","M","M","J","V","S","D"].map(d=>`<div class="cal-dow">${d}</div>`).join("")}</div>
+      <div class="cal-grid" style="margin-top:2px;">
+        ${cells.map(day=>{
+          if(!day) return `<div></div>`;
+          const dayStr = day.toISOString().slice(0,10);
+          const active = state.chantiers.filter(c=>dayStr>=c.dateDebut && dayStr<=c.dateFin);
+          const isToday = dayStr===todayISO(); const isSelected = state.selectedDay===dayStr;
+          return `<button class="cal-cell ${isToday?'today':''} ${isSelected?'selected':''}" data-day="${dayStr}">${day.getDate()}
+            <span class="cal-dots">${active.slice(0,3).map(c=>`<span style="background:${chantierColor(c)};"></span>`).join("")}</span></button>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+function renderChantiersTab(){
+  const list = state.selectedDay ? state.chantiers.filter(c=>state.selectedDay>=c.dateDebut && state.selectedDay<=c.dateFin) : state.chantiers;
+  return `
+    <div style="display:grid;gap:16px;" class="chantiers-layout">
+      <div>${renderCalendar()}</div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 class="section-title" style="margin:0;display:flex;align-items:center;gap:6px;"><i data-lucide="calendar" width="15" height="15"></i> ${state.selectedDay ? `Chantiers actifs le ${fmtDate(state.selectedDay)}` : "Tous les chantiers"}</h3>
+          ${state.selectedDay ? `<button id="calReset" style="background:none;border:none;color:#E4924A;font-size:12px;">Réinitialiser</button>` : ""}
+        </div>
+        <div class="cards-grid" style="grid-template-columns:1fr 1fr;">
+          ${list.map(chantierCardHtml).join("") || '<p class="muted" style="grid-column:1/-1;">Aucun chantier pour cette sélection.</p>'}
+        </div>
+      </div>
+    </div>
+    <style>@media(min-width:1024px){ .chantiers-layout{ grid-template-columns:320px 1fr; } }</style>`;
+}
+
+// ---------------------------------------------------------------------------
+// Render — Chambres
+// ---------------------------------------------------------------------------
+function renderChambres(){
+  const rooms = ALL_ROOMS.filter(r=>r.batiment===state.chambresBatiment);
+  const zoneKeys = Object.keys(ZONES[state.chambresBatiment]);
+  return `
+    <div class="rooms-toolbar">
+      <div style="display:flex;gap:4px;">
+        ${BATIMENTS.map(b=>`<button class="btn ${state.chambresBatiment===b?'btn-amber':'btn-ghost'}" data-chambres-bat="${escapeHtml(b)}">${escapeHtml(b)}</button>`).join("")}
+      </div>
+      <p class="legend"><span class="sw" style="background:var(--panelAlt);border:1px solid var(--line);"></span> Disponible
+        <span class="sw" style="background:rgba(217,97,79,.25);border:1px solid var(--red);margin-left:8px;"></span> Bloquée</p>
+    </div>
+    ${zoneKeys.map(zoneEtage=>{
+      const zoneRooms = rooms.filter(r=>r.zoneEtage===zoneEtage);
+      if (zoneRooms.length===0) return "";
+      return `<div class="room-zone-title">Zone ${escapeHtml(zoneEtage)}</div>
+        <div class="room-grid">${zoneRooms.map(r=>{
+          const blocked = !!state.chambresBloquees[r.key];
+          return `<button class="room-tile ${blocked?'blocked':''}" data-room="${r.key}">
+            <i data-lucide="${blocked?'lock':'bed-double'}" width="12" height="12"></i>${escapeHtml(r.sousZone.replace('#',''))}</button>`;
+        }).join("")}</div>`;
+    }).join("")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Render — Sociétés
+// ---------------------------------------------------------------------------
+function renderSocietes(d){
+  const historique = [...state.societes].sort((a,b)=>(b.heureArrivee||b.dateArriveePrevue||"").localeCompare(a.heureArrivee||a.dateArriveePrevue||""));
+  return `
+    <h3 class="section-title">Sur site maintenant (${d.societesSurSite.length})</h3>
+    <div>${d.societesSurSite.map(societeRowHtml).join("") || '<p class="muted" style="font-size:14px;">Personne sur site actuellement.</p>'}</div>
+    <h3 class="section-title" style="margin-top:24px;">Attendues aujourd'hui (${d.societesAttenduesAuj.length})</h3>
+    <div>${d.societesAttenduesAuj.map(societeRowHtml).join("") || '<p class="muted" style="font-size:14px;">Aucune société attendue aujourd’hui.</p>'}</div>
+    <h3 class="section-title" style="margin-top:24px;">Historique complet</h3>
+    <div>${historique.map(societeRowHtml).join("") || '<p class="muted" style="font-size:14px;">Aucune société enregistrée pour le moment.</p>'}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Render — Rapport
+// ---------------------------------------------------------------------------
+function renderReport(d){
+  const since = new Date(); since.setDate(since.getDate()-state.reportPeriod);
+  const periodTasks = state.tasks.filter(t=>new Date(t.creation)>=since);
+  const periodTerminees = state.tasks.filter(t=>t.cloture && new Date(t.cloture)>=since);
+  const topCategorie = [...d.parCategorie].sort((a,b)=>b.total-a.total)[0];
+  const budgetTotal = state.chantiers.reduce((s,c)=>s+(Number(c.budget)||0),0);
+  const chambresList = Object.entries(state.chambresBloquees).map(([key,info])=>({key, ...info, label:key.split("__")[2]}));
+  return `
+    <div class="report-toolbar no-print">
+      <div class="period-btns">Période :
+        ${[7,30,90].map(p=>`<button class="${state.reportPeriod===p?'active':''}" data-period="${p}">${p===7?'7 jours':p===30?'30 jours':'90 jours'}</button>`).join("")}
+      </div>
+      <button class="btn btn-teal" id="printBtn"><i data-lucide="printer" width="15" height="15"></i> Imprimer / PDF</button>
+    </div>
+    <div class="report-doc">
+      <p style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#8A7A5C;">Rapport technique — Ibis / Ibis Budget Porte de Montreuil</p>
+      <h2>Synthèse — ${state.reportPeriod} derniers jours</h2>
+      <p style="font-size:12px;color:#5B6B75;">Édité le ${fmtDate(new Date().toISOString())}</p>
+      <div class="report-stats-grid">
+        <div class="report-stat"><div class="v">${periodTasks.length}</div><div class="l">Interventions ouvertes</div></div>
+        <div class="report-stat"><div class="v">${periodTerminees.length}</div><div class="l">Clôturées</div></div>
+        <div class="report-stat"><div class="v">${d.enRetard.length}</div><div class="l">En retard (total)</div></div>
+        <div class="report-stat"><div class="v">${d.dureeMoyenne} j</div><div class="l">Délai moyen résolution</div></div>
+      </div>
+      <div class="report-stats-grid">
+        <div class="report-stat"><div class="v">${d.chantiersEnCours.length}</div><div class="l">Chantiers en cours</div></div>
+        <div class="report-stat"><div class="v">${state.chantiers.length}</div><div class="l">Chantiers au total</div></div>
+        <div class="report-stat"><div class="v">${budgetTotal.toLocaleString("fr-FR")} €</div><div class="l">Budget travaux engagé</div></div>
+        <div class="report-stat"><div class="v">${state.societes.length}</div><div class="l">Sociétés référencées</div></div>
+      </div>
+      <h3 style="font-size:14px;margin-top:24px;">Répartition des interventions par corps de métier</h3>
+      <table><thead><tr><th>Catégorie</th><th style="text-align:right;">Total</th><th style="text-align:right;">Ouvertes</th></tr></thead>
+        <tbody>${d.parCategorie.filter(c=>c.total>0).map(c=>`<tr><td>${c.name}</td><td style="text-align:right;">${c.total}</td><td style="text-align:right;">${c.ouvertes}</td></tr>`).join("")}</tbody></table>
+      <h3 style="font-size:14px;margin-top:24px;">Chantiers en cours</h3>
+      ${d.chantiersEnCours.length===0?'<p style="font-size:14px;color:#5B6B75;">Aucun chantier en cours actuellement.</p>':`
+      <table><thead><tr><th>Chantier</th><th>Entreprise</th><th>Échéance</th><th style="text-align:right;">Avancement</th></tr></thead>
+        <tbody>${d.chantiersEnCours.map(c=>`<tr><td>${escapeHtml(c.nom)}</td><td>${escapeHtml(c.entreprise||"")}</td><td>${fmtDate(c.dateFin)}</td><td style="text-align:right;">${c.avancement}%</td></tr>`).join("")}</tbody></table>`}
+      <h3 style="font-size:14px;margin-top:24px;">Chambres bloquées (${chambresList.length})</h3>
+      ${chambresList.length===0?'<p style="font-size:14px;color:#5B6B75;">Aucune chambre bloquée actuellement.</p>':`
+      <table><thead><tr><th>Chambre</th><th>Motif</th><th>Depuis</th></tr></thead>
+        <tbody>${chambresList.map(c=>`<tr><td>${escapeHtml(c.label)}</td><td>${escapeHtml(c.motif)}</td><td>${fmtDate(c.bloqueLe)}</td></tr>`).join("")}</tbody></table>`}
+      <h3 style="font-size:14px;margin-top:24px;">Points d'attention pour la direction</h3>
+      <ul style="font-size:14px;padding-left:20px;">
+        <li>${d.ouvertes.length} intervention(s) actuellement ouverte(s), dont ${d.enRetard.length} en retard sur l'échéance prévue.</li>
+        ${topCategorie && topCategorie.total>0 ? `<li>Le corps de métier le plus sollicité est <strong>${topCategorie.name}</strong> (${topCategorie.total} interventions).</li>`:""}
+        <li>Délai moyen de résolution : ${d.dureeMoyenne} jour(s) sur l'ensemble des interventions clôturées.</li>
+        ${chambresList.length>0?`<li style="color:#B23A2D;font-weight:600;">${chambresList.length} chambre(s) actuellement bloquée(s), hors exploitation.</li>`:""}
+        ${d.chantiersEnCours.length>0?`<li>${d.chantiersEnCours.length} chantier(s) en cours, pour un budget total engagé de ${budgetTotal.toLocaleString("fr-FR")} €.</li>`:""}
+        ${d.enRetard.length>0?`<li style="color:#B23A2D;font-weight:600;">Action requise : ${d.enRetard.length} intervention(s) en retard nécessitent un arbitrage.</li>`:""}
+      </ul>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Master render
+// ---------------------------------------------------------------------------
+function render(){
+  const d = computeDerived();
+  const main = document.getElementById("main");
+  if (state.tab==="dashboard") main.innerHTML = renderDashboard(d);
+  if (state.tab==="tasks") main.innerHTML = renderTasks();
+  if (state.tab==="chantiers") main.innerHTML = renderChantiersTab();
+  if (state.tab==="chambres") main.innerHTML = renderChambres();
+  if (state.tab==="societes") main.innerHTML = renderSocietes(d);
+  if (state.tab==="report") main.innerHTML = renderReport(d);
+
+  lucide.createIcons();
+  if (state.tab==="dashboard") drawDashboardCharts(d);
+  wireMainEvents();
+  renderBell();
+}
+
+function wireMainEvents(){
+  const main = document.getElementById("main");
+  main.querySelectorAll("[data-open-task]").forEach(el=>el.addEventListener("click", ()=>openTaskModal(state.tasks.find(t=>t.id===el.dataset.openTask))));
+  main.querySelectorAll("[data-open-chantier]").forEach(el=>el.addEventListener("click", ()=>openChantierModal(state.chantiers.find(c=>c.id===el.dataset.openChantier))));
+  main.querySelectorAll("[data-open-societe]").forEach(el=>el.addEventListener("click", ()=>openSocieteModal(state.societes.find(s=>s.id===el.dataset.openSociete))));
+  main.querySelectorAll("[data-checkin]").forEach(el=>el.addEventListener("click", ()=>window.__actions.checkIn(el.dataset.checkin)));
+  main.querySelectorAll("[data-checkout]").forEach(el=>el.addEventListener("click", ()=>window.__actions.checkOut(el.dataset.checkout)));
+  main.querySelectorAll("[data-room]").forEach(el=>el.addEventListener("click", ()=>{
+    const room = ALL_ROOMS.find(r=>r.key===el.dataset.room); if(room) openRoomModal(room);
+  }));
+  main.querySelectorAll("[data-chambres-bat]").forEach(el=>el.addEventListener("click", ()=>{ state.chambresBatiment = el.dataset.chambresBat; render(); }));
+  main.querySelectorAll("[data-day]").forEach(el=>el.addEventListener("click", ()=>{
+    const day = el.dataset.day; state.selectedDay = state.selectedDay===day ? null : day; render();
+  }));
+  const calReset = document.getElementById("calReset"); if (calReset) calReset.addEventListener("click", ()=>{ state.selectedDay=null; render(); });
+  const calPrev = document.getElementById("calPrev"); if (calPrev) calPrev.addEventListener("click", ()=>{ state.monthDate = new Date(state.monthDate.getFullYear(), state.monthDate.getMonth()-1, 1); render(); });
+  const calNext = document.getElementById("calNext"); if (calNext) calNext.addEventListener("click", ()=>{ state.monthDate = new Date(state.monthDate.getFullYear(), state.monthDate.getMonth()+1, 1); render(); });
+
+  const taskSearch = document.getElementById("taskSearch"); if (taskSearch) taskSearch.addEventListener("input", (e)=>{ state.search=e.target.value; render(); taskSearch.focus(); taskSearch.setSelectionRange(taskSearch.value.length, taskSearch.value.length); });
+  const filterStatut = document.getElementById("filterStatut"); if (filterStatut) filterStatut.addEventListener("change",(e)=>{ state.filterStatut=e.target.value; render(); });
+  const filterCat = document.getElementById("filterCat"); if (filterCat) filterCat.addEventListener("change",(e)=>{ state.filterCat=e.target.value; render(); });
+  const filterBatiment = document.getElementById("filterBatiment"); if (filterBatiment) filterBatiment.addEventListener("change",(e)=>{ state.filterBatiment=e.target.value; render(); });
+
+  main.querySelectorAll("[data-period]").forEach(el=>el.addEventListener("click", ()=>{ state.reportPeriod=Number(el.dataset.period); render(); }));
+  const printBtn = document.getElementById("printBtn"); if (printBtn) printBtn.addEventListener("click", ()=>window.print());
+}
+</script>
+</body>
+</html>
